@@ -1,0 +1,295 @@
+# craft-midi-bridge — карта Behringer X-Touch Mini (стандартный режим, как пришло с завода).
+#
+# Снято с реального устройства 06.12.2026: канал 11, энкодеры слоя A = CC 1..8,
+# 16 кнопок = ноты 8..23, фейдер = CC 9. Слой B по логу дал CC 17..24 (проверено на 17/18).
+#
+# Запуск:
+#   .\run.cmd xtouch-mini.toml --map        страница http://127.0.0.1:8899 для переназначения
+#   .\run.cmd xtouch-mini.toml              просто работать
+#
+# LightCraft должен слушать канал управления: setx LIGHTCRAFT_CONTROL_PORT 7980 + перезапуск,
+# либо запуск с --control 7980.
+
+[app]
+active = "lightcraft"
+poll_ms = 200
+interaction_idle_s = 0.4
+
+[midi]
+input = "X-TOUCH"
+output = "X-TOUCH"
+
+[apps.lightcraft]
+host = "127.0.0.1"
+port = 7980
+kind = "develop"
+
+[apps.photocraft]
+host = "127.0.0.1"
+port = 7878
+kind = "commands"
+# Порт и токен мост найдёт сам: %APPDATA%\Photocraft\agent-connection.json -> agent-control.token
+
+# ============================ энкодеры, слой A (CC 1..8) ======================
+[[bindings]]
+on = "cc"
+number = 1
+channel = 11
+app = "lightcraft"
+control = "light.exposure"
+takeover = true
+feedback = true
+label = "Exposure"
+
+[[bindings]]
+on = "cc"
+number = 2
+channel = 11
+app = "lightcraft"
+control = "light.contrast"
+label = "Contrast"
+
+[[bindings]]
+on = "cc"
+number = 3
+channel = 11
+app = "lightcraft"
+control = "light.highlights"
+label = "Highlights"
+
+[[bindings]]
+on = "cc"
+number = 4
+channel = 11
+app = "lightcraft"
+control = "light.shadows"
+label = "Shadows"
+
+[[bindings]]
+on = "cc"
+number = 5
+channel = 11
+app = "lightcraft"
+control = "light.whites"
+label = "Whites"
+
+[[bindings]]
+on = "cc"
+number = 6
+channel = 11
+app = "lightcraft"
+control = "light.blacks"
+label = "Blacks"
+
+[[bindings]]
+on = "cc"
+number = 7
+channel = 11
+app = "lightcraft"
+control = "effects.clarity"
+label = "Clarity"
+
+[[bindings]]
+on = "cc"
+number = 8
+channel = 11
+app = "lightcraft"
+control = "effects.texture"
+label = "Texture"
+
+# ============================ фейдер (CC 9) ==================================
+[[bindings]]
+on = "cc"
+number = 9
+channel = 11
+app = "lightcraft"
+control = "light.exposure"
+takeover = true
+feedback = true
+label = "Exposure (fader)"
+
+# ============================ энкодеры, слой B (CC 17..24) ===================
+# Температуру и тинт только относительным движением: шкала Кельвина нелинейная,
+# а X-Touch Mini в стандартном режиме шлёт абсолютные CC — работает и так, просто грубее.
+[[bindings]]
+on = "cc"
+number = 17
+channel = 11
+app = "lightcraft"
+control = "wb.temp"
+mode = "nudge"
+encoding = "sign_magnitude"
+step = 50
+label = "Temp"
+
+[[bindings]]
+on = "cc"
+number = 18
+channel = 11
+app = "lightcraft"
+control = "wb.tint"
+mode = "nudge"
+encoding = "sign_magnitude"
+step = 1
+label = "Tint"
+
+[[bindings]]
+on = "cc"
+number = 19
+channel = 11
+app = "lightcraft"
+control = "color.vibrance"
+label = "Vibrance"
+
+[[bindings]]
+on = "cc"
+number = 20
+channel = 11
+app = "lightcraft"
+control = "color.saturation"
+label = "Saturation"
+
+[[bindings]]
+on = "cc"
+number = 21
+channel = 11
+app = "lightcraft"
+control = "effects.dehaze"
+label = "Dehaze"
+
+[[bindings]]
+on = "cc"
+number = 22
+channel = 11
+app = "lightcraft"
+control = "detail.sharpenAmount"
+label = "Sharpening"
+
+[[bindings]]
+on = "cc"
+number = 23
+channel = 11
+app = "lightcraft"
+control = "detail.nrLuminance"
+label = "Noise reduction"
+
+[[bindings]]
+on = "cc"
+number = 24
+channel = 11
+app = "lightcraft"
+control = "grading.shadows.hue"
+label = "Shadows hue"
+
+# ============================ кнопки (ноты 8..23) =============================
+[[bindings]]
+on = "note"
+number = 8
+channel = 11
+app = "lightcraft"
+command = "photo.rate"
+params = { rating = 0 }
+
+[[bindings]]
+on = "note"
+number = 9
+channel = 11
+app = "lightcraft"
+command = "photo.rate"
+params = { rating = 3 }
+
+[[bindings]]
+on = "note"
+number = 10
+channel = 11
+app = "lightcraft"
+command = "photo.rate"
+params = { rating = 5 }
+
+[[bindings]]
+on = "note"
+number = 11
+channel = 11
+app = "lightcraft"
+command = "library.next"
+
+[[bindings]]
+on = "note"
+number = 12
+channel = 11
+app = "lightcraft"
+command = "library.previous"
+
+[[bindings]]
+on = "note"
+number = 13
+channel = 11
+app = "lightcraft"
+command = "develop.auto"
+
+[[bindings]]
+on = "note"
+number = 15
+channel = 11
+app = "lightcraft"
+command = "edit.undo"
+
+[[bindings]]
+on = "note"
+number = 16
+channel = 11
+app = "lightcraft"
+command = "edit.redo"
+
+# PhotoCraft
+[[bindings]]
+on = "note"
+number = 17
+channel = 11
+app = "photocraft"
+command = "edit.undo"
+
+[[bindings]]
+on = "note"
+number = 18
+channel = 11
+app = "photocraft"
+command = "edit.redo"
+
+[[bindings]]
+on = "note"
+number = 19
+channel = 11
+app = "photocraft"
+command = "ui.set"
+params = { tool = "brush" }
+
+[[bindings]]
+on = "note"
+number = 20
+channel = 11
+app = "photocraft"
+command = "ui.set"
+params = { tool = "eraser" }
+
+[[bindings]]
+on = "note"
+number = 21
+channel = 11
+app = "photocraft"
+command = "doc.save"
+
+# ============================ переключение приложений ========================
+[[bindings]]
+on = "note"
+number = 22
+channel = 11
+command = "app.switch"
+params = { app = "photocraft" }
+
+[[bindings]]
+on = "note"
+number = 23
+channel = 11
+command = "app.switch"
+params = { app = "lightcraft" }
