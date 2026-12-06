@@ -8,6 +8,16 @@ MIDI-контроллер (Behringer BCR2000 и любой другой) → п�
 
 ## Быстрый старт (Windows)
 
+На новой машине (например, ноутбук с другим контроллером) достаточно двух шагов — `setup.cmd`
+сам поднимет venv и покажет найденные MIDI-порты; `learn.py` проверит, что сообщения реально
+приходят, и напечатает номера CC/нот:
+
+```powershell
+.\setup.cmd
+.\.venv\Scripts\python.exe learn.py --seconds 60
+```
+
+
 ```powershell
 py -m venv .venv
 .venv\Scripts\pip install mido python-rtmidi    # необязательно, см. ниже

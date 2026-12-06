@@ -17,7 +17,8 @@ import time
 
 def main() -> int:
     ap = argparse.ArgumentParser(description="Log CC/note numbers in the order you touch them")
-    ap.add_argument("--input", default="BCR2000", help="substring of the MIDI input name")
+    ap.add_argument("--input", default="",
+                    help="substring of the MIDI input name (default: the first port found)")
     ap.add_argument("--seconds", type=float, default=300)
     ap.add_argument("--out", default=os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                                   "learn.log"))
