@@ -1,0 +1,396 @@
+# craft-midi-bridge — Behringer BCR2000: LightCraft (основное) + PhotoCraft.
+#
+# 1) LightCraft должен слушать канал управления:
+#      setx LIGHTCRAFT_CONTROL_PORT 7980        (Windows; затем перезапустить приложение)
+#    или запуск из cmd:  lightcraft.exe --control 7980
+# 2) PhotoCraft должен слушать канал. Пока агенты не разрешены, agent-connection.json НЕ существует:
+#    файл живёт только пока приложение принимает подключения (и удаляется при выходе на Windows).
+#    Проверить, что именно происходит:   python bridge.py bcr2000.toml --check
+#    Детерминированный способ (без диалога настроек), из cmd:
+#      setx PHOTOCRAFT_CONTROL_PORT 7878
+#      setx PHOTOCRAFT_CONTROL_TOKEN_FILE "C:\Users\Vinny\AppData\Roaming\Photocraft\agent-control.token"
+#    и перезапустить PhotoCraft: файл токена создастся сам.
+# 3) pip install mido python-rtmidi
+# 4) python bridge.py bcr2000.toml
+#
+# Номера CC/нот зависят от пресета BCR2000. Свои смотреть так:
+#      python bridge.py bcr2000.toml --debug
+# Шаблон: 24 энкодера = CC 1..24, кнопки = ноты 36..45.
+#
+# Кнопки 44/45 переключают приложение; их подсветка показывает, какое сейчас активно.
+#
+# Режимы энкодеров на самом BCR2000:
+#   AbS  -> mode = "absolute" (кольцо LED показывает значение параметра)
+#   REL1 -> mode = "nudge", encoding = "sign_magnitude" (кольцо показывает свой счётчик)
+#   REL2 -> mode = "nudge", encoding = "twos_complement"
+#   REL3/иные -> mode = "nudge", encoding = "offset"
+#
+# Диапазоны LightCraft (crates/develop/src/controls.rs):
+#   light.exposure -5..5      contrast/highlights/shadows/whites/blacks -100..100
+#   wb.temp 2000..50000 K (нелинейная шкала -> только nudge), wb.tint -150..150
+#   color.vibrance/saturation, effects.texture/clarity/dehaze -100..100
+#   grading.*.hue 0..360, .sat 0..100, .lum -100..100
+#   detail.sharpenAmount 0..150, detail.nrLuminance/nrColor 0..100
+
+[app]
+active = "lightcraft"      # с какого приложения стартуем
+poll_ms = 200              # период чтения значений (LED-кольца)
+interaction_idle_s = 0.4   # пауза, после которой поворот = один шаг Undo
+
+[midi]
+input = "BCR2000"          # подстрока имени порта
+output = "BCR2000"
+
+# ------------------------------------------------------------------ приложения
+[apps.lightcraft]
+host = "127.0.0.1"
+port = 7980
+kind = "develop"           # есть develop.controls: абсолютные значения + LED-фидбэк
+
+[apps.photocraft]
+host = "127.0.0.1"
+port = 7878
+kind = "commands"          # только команды: значения шлём через ui.set / tools.setBrush
+# Порт и токен мост ищет сам, в папке настроек приложения (%APPDATA%\Photocraft):
+#   agent-connection.json -> порт и путь к токену;  иначе agent-control.token.
+# Переопределить, если приложение в portable-режиме или PHOTOCRAFT_CONFIG_DIR:
+# settings_dir    = "D:/Apps/PhotoCraftData"
+# connection_file = "%APPDATA%/Photocraft/agent-connection.json"
+# token_file      = "C:/Users/Vinny/AppData/Roaming/Photocraft/agent-control.token"
+# token           = "<64 hex>"
+
+# ==============================================================================
+# LIGHTCRAFT
+# ==============================================================================
+
+# ------------------------- ряд 1: свет и эффекты (энкодеры в AbS) -------------
+[[bindings]]
+on = "cc"
+number = 1
+app = "lightcraft"
+control = "light.exposure"
+mode = "absolute"
+takeover = true            # ручка берёт управление, только дойдя до значения
+feedback = true
+label = "Exposure"
+
+[[bindings]]
+on = "cc"
+number = 2
+app = "lightcraft"
+control = "light.contrast"
+label = "Contrast"
+
+[[bindings]]
+on = "cc"
+number = 3
+app = "lightcraft"
+control = "light.highlights"
+label = "Highlights"
+
+[[bindings]]
+on = "cc"
+number = 4
+app = "lightcraft"
+control = "light.shadows"
+label = "Shadows"
+
+[[bindings]]
+on = "cc"
+number = 5
+app = "lightcraft"
+control = "light.whites"
+label = "Whites"
+
+[[bindings]]
+on = "cc"
+number = 6
+app = "lightcraft"
+control = "light.blacks"
+label = "Blacks"
+
+[[bindings]]
+on = "cc"
+number = 7
+app = "lightcraft"
+control = "effects.clarity"
+label = "Clarity"
+
+[[bindings]]
+on = "cc"
+number = 8
+app = "lightcraft"
+control = "effects.texture"
+label = "Texture"
+
+# ------------------------- ряд 2: цвет и детализация -------------------------
+# wb.temp только относительным энкодером (REL1): шкала Кельвина нелинейная
+[[bindings]]
+on = "cc"
+number = 9
+app = "lightcraft"
+control = "wb.temp"
+mode = "nudge"
+encoding = "sign_magnitude"
+step = 50                  # 50 K за щелчок
+label = "Temp"
+
+[[bindings]]
+on = "cc"
+number = 10
+app = "lightcraft"
+control = "wb.tint"
+mode = "nudge"
+encoding = "sign_magnitude"
+step = 1
+label = "Tint"
+
+[[bindings]]
+on = "cc"
+number = 11
+app = "lightcraft"
+control = "color.vibrance"
+label = "Vibrance"
+
+[[bindings]]
+on = "cc"
+number = 12
+app = "lightcraft"
+control = "color.saturation"
+label = "Saturation"
+
+[[bindings]]
+on = "cc"
+number = 13
+app = "lightcraft"
+control = "effects.dehaze"
+label = "Dehaze"
+
+[[bindings]]
+on = "cc"
+number = 14
+app = "lightcraft"
+control = "detail.sharpenAmount"
+label = "Sharpening"
+
+[[bindings]]
+on = "cc"
+number = 15
+app = "lightcraft"
+control = "detail.nrLuminance"
+label = "Noise reduction"
+
+[[bindings]]
+on = "cc"
+number = 16
+app = "lightcraft"
+control = "detail.nrColor"
+label = "Color noise"
+
+# ------------------------- ряд 3: цветокоррекция (Color Grading) --------------
+[[bindings]]
+on = "cc"
+number = 17
+app = "lightcraft"
+control = "grading.shadows.hue"
+label = "Shadows hue"
+
+[[bindings]]
+on = "cc"
+number = 18
+app = "lightcraft"
+control = "grading.shadows.sat"
+label = "Shadows sat"
+
+[[bindings]]
+on = "cc"
+number = 19
+app = "lightcraft"
+control = "grading.midtones.hue"
+label = "Midtones hue"
+
+[[bindings]]
+on = "cc"
+number = 20
+app = "lightcraft"
+control = "grading.midtones.sat"
+label = "Midtones sat"
+
+[[bindings]]
+on = "cc"
+number = 21
+app = "lightcraft"
+control = "grading.highlights.hue"
+label = "Highlights hue"
+
+[[bindings]]
+on = "cc"
+number = 22
+app = "lightcraft"
+control = "grading.highlights.sat"
+label = "Highlights sat"
+
+[[bindings]]
+on = "cc"
+number = 23
+app = "lightcraft"
+control = "grading.blending"
+label = "Blending"
+
+[[bindings]]
+on = "cc"
+number = 24
+app = "lightcraft"
+control = "grading.balance"
+label = "Balance"
+
+# ------------------------- кнопки LightCraft ---------------------------------
+[[bindings]]
+on = "note"
+number = 36
+app = "lightcraft"
+command = "photo.rate"
+params = { rating = 0 }
+
+[[bindings]]
+on = "note"
+number = 37
+app = "lightcraft"
+command = "photo.rate"
+params = { rating = 5 }
+
+[[bindings]]
+on = "note"
+number = 38
+app = "lightcraft"
+command = "library.previous"
+
+[[bindings]]
+on = "note"
+number = 39
+app = "lightcraft"
+command = "library.next"
+
+[[bindings]]
+on = "note"
+number = 40
+app = "lightcraft"
+command = "develop.auto"
+
+[[bindings]]
+on = "note"
+number = 41
+app = "lightcraft"
+command = "edit.undo"
+
+[[bindings]]
+on = "note"
+number = 42
+app = "lightcraft"
+command = "edit.redo"
+
+# ==============================================================================
+# PHOTOCRAFT
+# Кольца LED для этих энкодеров не обновляются: приложение не отдаёт текущие
+# значения кисти, поэтому feedback = false (см. ui.inspect, если понадобится).
+# ==============================================================================
+
+[[bindings]]
+on = "cc"
+number = 1
+app = "photocraft"
+command = "ui.set"
+param = "brushSize"
+min = 1
+max = 2500                 # MAX_TIP в crates/engine-core/src/brush_defs.rs
+step = 1
+feedback = false
+
+[[bindings]]
+on = "cc"
+number = 2
+app = "photocraft"
+command = "tools.setBrush"
+param = "hardness"
+min = 0
+max = 100
+feedback = false
+
+[[bindings]]
+on = "cc"
+number = 3
+app = "photocraft"
+command = "tools.setBrush"
+param = "opacity"
+min = 0
+max = 100
+feedback = false
+
+[[bindings]]
+on = "cc"
+number = 4
+app = "photocraft"
+command = "tools.setBrush"
+param = "flow"
+min = 0
+max = 100
+feedback = false
+
+[[bindings]]
+on = "cc"
+number = 5
+app = "photocraft"
+command = "ui.set"
+param = "zoom"
+min = 0.1
+max = 8
+step = 0.01
+feedback = false
+
+[[bindings]]
+on = "note"
+number = 36
+app = "photocraft"
+command = "ui.set"
+params = { tool = "brush" }
+
+[[bindings]]
+on = "note"
+number = 37
+app = "photocraft"
+command = "ui.set"
+params = { tool = "eraser" }
+
+[[bindings]]
+on = "note"
+number = 41
+app = "photocraft"
+command = "edit.undo"
+
+[[bindings]]
+on = "note"
+number = 42
+app = "photocraft"
+command = "edit.redo"
+
+[[bindings]]
+on = "note"
+number = 43
+app = "photocraft"
+command = "doc.save"
+
+# ==============================================================================
+# ПЕРЕКЛЮЧЕНИЕ ПРИЛОЖЕНИЙ (подсветка кнопки = активное приложение)
+# ==============================================================================
+
+[[bindings]]
+on = "note"
+number = 44
+command = "app.switch"
+params = { app = "photocraft" }
+
+[[bindings]]
+on = "note"
+number = 45
+command = "app.switch"
+params = { app = "lightcraft" }
