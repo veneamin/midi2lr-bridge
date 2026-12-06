@@ -5,8 +5,9 @@ cd /d "%~dp0"
 if not exist ".venv\Scripts\python.exe" (
   py -m venv .venv || goto :fail
 )
-".venv\Scripts\python.exe" -m pip install --disable-pip-version-check --quiet mido python-rtmidi
-if errorlevel 1 echo [i] python-rtmidi not installed - the built-in winmm backend will be used
+".venv\Scripts\python.exe" -m pip install --disable-pip-version-check --quiet mido
+".venv\Scripts\python.exe" -m pip install --disable-pip-version-check --quiet --only-binary=:all: python-rtmidi >nul 2>&1
+if errorlevel 1 echo [i] no python-rtmidi wheel for this Python - the built-in winmm backend is used instead
 ".venv\Scripts\python.exe" -c "import sys; print('python', sys.version.split()[0])"
 ".venv\Scripts\python.exe" bridge.py --list-midi
 echo.
