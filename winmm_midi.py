@@ -110,6 +110,7 @@ class WinMMBackend:
 
         self.queue: queue.Queue = queue.Queue()
         self.callbacks = 0          # every MIM_* delivered, data or not (diagnostics)
+        self.raw_sink = None        # optional: called with (msg, param1, param2) for every callback
         self.handle = ctypes.c_void_p()
         self.callback = MIDIINPROC(self._on_message)      # keep the reference alive
         err = winmm.midiInOpen(ctypes.byref(self.handle), self.in_index,
@@ -143,6 +144,8 @@ class WinMMBackend:
 
     def _on_message(self, handle, msg, instance, param1, param2):
         self.callbacks += 1
+        if self.raw_sink is not None:
+            self.raw_sink(msg, param1, param2)
         if msg == MIM_DATA:
             parsed = _parse(param1)
             if parsed:

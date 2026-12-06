@@ -19,6 +19,8 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--input", default="", help="substring of the device name (default: first)")
     ap.add_argument("--seconds", type=float, default=60)
+    ap.add_argument("--raw", action="store_true",
+                    help="print every WinMM callback, even messages we do not parse")
     ap.add_argument("--blink", action="store_true",
                     help="also send CC 1..8 to the device: do its LEDs react?")
     args = ap.parse_args()
@@ -29,6 +31,13 @@ def main() -> int:
     midi = open_midi(args.input, args.input)
     print(f"opened: {getattr(midi, 'port_name', '?')}  (backend {type(midi).__name__})")
     print("touch the controller now: knobs, buttons, fader. Ctrl+C stops early.\n")
+    if args.raw:
+        def sink(msg, p1, p2):
+            print(f"   raw callback msg=0x{msg:X} p1={p1} p2={p2}", flush=True)
+        if hasattr(midi, "raw_sink"):
+            midi.raw_sink = sink
+        else:
+            print("--raw is only implemented for the winmm backend")
     if args.blink:
         for i in range(1, 9):
             midi.send_cc(1, i, 127)
