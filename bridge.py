@@ -295,8 +295,12 @@ class NullMidi:
         pass
 
 
-def open_midi(input_name: str = "", output_name: str = "", log=print):
-    """mido/python-rtmidi when it is there, else the built-in winmm backend on Windows."""
+def open_midi(input_name: str = "", output_name: str = "", index=None, log=print):
+    """mido/python-rtmidi when it is there, else the built-in winmm backend on Windows.
+
+    `index` picks the device by position (0-based) instead of by name — handy when the system
+    lists several entries with the same name and only one of them carries data.
+    """
     try:
         import mido  # noqa: F401
     except ImportError:
@@ -304,7 +308,7 @@ def open_midi(input_name: str = "", output_name: str = "", log=print):
             raise SystemExit("mido is not installed.  pip install mido python-rtmidi")
         log("mido/python-rtmidi not installed: using the built-in winmm backend")
         from winmm_midi import WinMMBackend
-        return WinMMBackend(input_name, output_name)
+        return WinMMBackend(input_name, output_name, input_index=index)
     return MidiBackend(input_name, output_name)
 
 
@@ -832,8 +836,12 @@ def main(argv: list[str]) -> int:
                 print("mido is not installed:  pip install mido python-rtmidi")
                 return 2
             from winmm_midi import list_inputs, list_outputs
-            print("inputs :", list_inputs())
-            print("outputs:", list_outputs())
+            print("inputs :")
+            for i, name in enumerate(list_inputs()):
+                print(f"  {i}  {name}")
+            print("outputs:")
+            for i, name in enumerate(list_outputs()):
+                print(f"  {i}  {name}")
             return 0
         try:
             print("inputs :", mido.get_input_names())
@@ -853,7 +861,8 @@ def main(argv: list[str]) -> int:
         midi = NullMidi()
         print("fake MIDI: messages come from POST /api/simulate")
     else:
-        midi = open_midi(midi_cfg.get("input", ""), midi_cfg.get("output", ""))
+        midi = open_midi(midi_cfg.get("input", ""), midi_cfg.get("output", ""),
+                         midi_cfg.get("input_index"))
     bridge = Bridge(cfg, midi, build_targets(cfg), args.debug)
     if args.map:
         import mapui

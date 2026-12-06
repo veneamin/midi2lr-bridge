@@ -100,13 +100,20 @@ def _parse(packed: int):
 class WinMMBackend:
     """Enumerate, receive and send MIDI through winmm, no third-party modules."""
 
-    def __init__(self, input_name: str = "", output_name: str = ""):
+    def __init__(self, input_name: str = "", output_name: str = "",
+                 input_index: int | None = None):
         ins, outs = list_inputs(), list_outputs()
-        match = [n for n in ins if input_name.lower() in n.lower()] if input_name else ins
-        if not match:
-            raise SystemExit(f"no MIDI input matching {input_name!r}; ports: {ins}")
-        self.port_name = match[0]
-        self.in_index = ins.index(match[0])
+        if input_index is not None:
+            if not (0 <= int(input_index) < len(ins)):
+                raise SystemExit(f"input_index {input_index} out of range; ports: {ins}")
+            self.in_index = int(input_index)
+            self.port_name = ins[self.in_index]
+        else:
+            match = [n for n in ins if input_name.lower() in n.lower()] if input_name else ins
+            if not match:
+                raise SystemExit(f"no MIDI input matching {input_name!r}; ports: {ins}")
+            self.port_name = match[0]
+            self.in_index = ins.index(match[0])
 
         self.queue: queue.Queue = queue.Queue()
         self.callbacks = 0          # every MIM_* delivered, data or not (diagnostics)
