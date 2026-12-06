@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import socket
 import sys
@@ -330,6 +331,7 @@ class Binding:
     encoding: str = "sign_magnitude"   # sign_magnitude | twos_complement | offset
     takeover: bool = True
     feedback: bool = True
+    curve: str = ""                # "" | "kelvin": follow the app's non-linear track
     label: str = ""                # undo step label
     # runtime
     last_pos: float | None = None
@@ -356,6 +358,32 @@ def decode_relative(value: int, encoding: str) -> int:
     if value == 0 or value == 64:
         return 0
     return value if value < 64 else -(value - 64)
+
+
+KELVIN_CENTRE = 7000.0      # the frame LightCraft puts at the middle of the temperature track
+KELVIN_KNEE = 1000.0
+
+
+def kelvin_value_at(p: float, lo: float, hi: float) -> float:
+    """Track position 0..1 -> Kelvin, the way LightCraft's own slider does it."""
+    if hi <= KELVIN_CENTRE or KELVIN_CENTRE <= lo:
+        return lo + (hi - lo) * p
+    right = math.log(1.0 + (hi - KELVIN_CENTRE) / KELVIN_KNEE)
+    if p >= 1.0:
+        return hi
+    if p > 0.5:
+        return KELVIN_CENTRE + KELVIN_KNEE * (math.exp((2.0 * p - 1.0) * right) - 1.0)
+    return lo + 2.0 * p * (KELVIN_CENTRE - lo)
+
+
+def kelvin_position(v: float, lo: float, hi: float) -> float:
+    """Kelvin -> track position 0..1 (the inverse, for LED feedback)."""
+    if hi <= KELVIN_CENTRE or KELVIN_CENTRE <= lo:
+        return (v - lo) / (hi - lo) if hi > lo else 0.0
+    right = math.log(1.0 + (hi - KELVIN_CENTRE) / KELVIN_KNEE)
+    if v > KELVIN_CENTRE:
+        return 0.5 + 0.5 * math.log(1.0 + (v - KELVIN_CENTRE) / KELVIN_KNEE) / right
+    return 0.5 * (v - lo) / (KELVIN_CENTRE - lo)
 
 
 def knob_position(msg: dict) -> float:
@@ -589,7 +617,10 @@ class Bridge:
                 crossed = (prev - current_pos) * (pos - current_pos) <= 0
                 if not (near or crossed):
                     return
-        value = lo + (hi - lo) * (pos / 127.0)
+        if b.curve == "kelvin":
+            value = kelvin_value_at(pos / 127.0, lo, hi)
+        else:
+            value = lo + (hi - lo) * (pos / 127.0)
         self._begin(b.control)
         if not self.ensure():
             return
@@ -632,7 +663,10 @@ class Bridge:
             lo, hi = float(meta["min"]), float(meta["max"])
             if hi <= lo:
                 continue
-            cc = int(round((self.values[b.control] - lo) / (hi - lo) * 127))
+            if b.curve == "kelvin":
+                cc = int(round(kelvin_position(self.values[b.control], lo, hi) * 127))
+            else:
+                cc = int(round((self.values[b.control] - lo) / (hi - lo) * 127))
             key = (self.active, id(b))
             if self.last_feedback.get(key) == cc:
                 continue
@@ -680,7 +714,8 @@ class Bridge:
 
 
 ALLOWED_KEYS = {"on", "number", "channel", "app", "control", "command", "param", "params",
-                "min", "max", "mode", "step", "encoding", "takeover", "feedback", "label"}
+                "min", "max", "mode", "step", "encoding", "takeover", "feedback", "curve",
+                "label"}
 
 
 def build_targets(cfg: dict) -> dict[str, Target]:

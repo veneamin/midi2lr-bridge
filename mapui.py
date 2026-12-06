@@ -134,8 +134,9 @@ def binding_from_target(key: str, target: str) -> Binding:
     parts = target.split(":")
     head = parts[0]
     if head == "develop":
+        curve = "kelvin" if len(parts) > 2 and parts[2] == "kelvin" else ""
         return Binding(**src, control=parts[1], mode="absolute", takeover=True,
-                       feedback=True, label=parts[1])
+                       feedback=True, curve=curve, label=parts[1])
     if head == "nudge":
         return Binding(**src, control=parts[1], mode="nudge", encoding="sign_magnitude",
                        step=float(parts[2]) if len(parts) > 2 else None, label=parts[1])
@@ -157,7 +158,7 @@ def target_of(b: Binding) -> str:
     if b.control and b.mode == "nudge":
         return f"nudge:{b.control}:{b.step or ''}"
     if b.control:
-        return f"develop:{b.control}"
+        return f"develop:{b.control}" + (":kelvin" if b.curve == "kelvin" else "")
     if b.param and b.min is not None:
         return f"field:{b.app}:{b.command}:{b.param}:{b.min}:{b.max}"
     if b.command:
@@ -226,6 +227,8 @@ def dump_config(cfg: dict, bindings: list[Binding], apps: dict) -> str:
             out.append("takeover = false")
         if not b.feedback:
             out.append("feedback = false")
+        if b.curve:
+            out.append(f'curve = "{b.curve}"')
         if b.label:
             out.append(f'label = {toml_escape(b.label)}')
     return "\n".join(out) + "\n"
@@ -284,6 +287,8 @@ class Learner:
         groups["LightCraft · относительные"] = [
             {"target": f"nudge:{cid}:{step}", "label": f"{cid} — по {step} за щелчок"}
             for cid, step in (("wb.temp", 50), ("wb.tint", 1), ("light.exposure", 0.01))]
+        groups["LightCraft · нелинейные"] = [
+            {"target": "develop:wb.temp:kelvin", "label": "Температура по родной шкале Кельвина"}]
         groups["PhotoCraft"] = [
             {"target": "field:photocraft:ui.set:brushSize:1:2500", "label": "Размер кисти"},
             {"target": "field:photocraft:tools.setBrush:hardness:0:100", "label": "Hardness"},

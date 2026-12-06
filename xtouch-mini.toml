@@ -109,17 +109,17 @@ feedback = true
 label = "Exposure (fader)"
 
 # ============================ энкодеры, слой B (CC 17..24) ===================
-# Температуру и тинт только относительным движением: шкала Кельвина нелинейная,
-# а X-Touch Mini в стандартном режиме шлёт абсолютные CC — работает и так, просто грубее.
+# Энкодеры X-Touch Mini в стандартном режиме АБСОЛЮТНЫЕ (шлют 0..127), поэтому
+# температуре задан curve = "kelvin" — позиция ручки повторяет родную нелинейную
+# шкалу LightCraft (2000-7000 K на левой половине, логарифм выше), и кольцо врёт не будет.
 [[bindings]]
 on = "cc"
 number = 17
 channel = 11
 app = "lightcraft"
 control = "wb.temp"
-mode = "nudge"
-encoding = "sign_magnitude"
-step = 50
+curve = "kelvin"
+feedback = true
 label = "Temp"
 
 [[bindings]]
@@ -128,9 +128,6 @@ number = 18
 channel = 11
 app = "lightcraft"
 control = "wb.tint"
-mode = "nudge"
-encoding = "sign_magnitude"
-step = 1
 label = "Tint"
 
 [[bindings]]
