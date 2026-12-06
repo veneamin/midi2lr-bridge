@@ -827,6 +827,10 @@ def main(argv: list[str]) -> int:
                     help="serve the mapping page on 127.0.0.1:8899 while running")
     ap.add_argument("--port", type=int, default=8899, help="mapping page port (with --map)")
     ap.add_argument("--fake-midi", action="store_true", help="no hardware: MIDI comes from the page")
+    ap.add_argument("--accept-midi", metavar="[HOST:]PORT",
+                    help="let a controller on another machine drive this bridge over TCP")
+    ap.add_argument("--send-midi", metavar="HOST:PORT",
+                    help="send this machine's controller to a bridge on another machine")
     ap.add_argument("--no-browser", action="store_true", help="do not open the mapping page")
     args = ap.parse_args(argv)
 
@@ -856,10 +860,19 @@ def main(argv: list[str]) -> int:
     if not args.config:
         ap.error("a TOML map is required (see bcr2000.toml)")
     cfg = load_config(args.config)
+    midi_cfg = cfg.get("midi", {})
+    if args.send_midi:
+        import netmidi
+        return netmidi.run_sender(args.send_midi, midi_cfg.get("input", ""),
+                                  midi_cfg.get("output", ""))
     if args.check:
         return check(cfg, build_targets(cfg))
-    midi_cfg = cfg.get("midi", {})
-    if args.fake_midi:
+    if args.accept_midi:
+        import netmidi
+        host, port = netmidi.parse_address(args.accept_midi, 7000)
+        midi = netmidi.NetMidiReceiver(port, host)
+        print(f"waiting for a controller on {host}:{midi.port}")
+    elif args.fake_midi:
         midi = NullMidi()
         print("fake MIDI: messages come from POST /api/simulate")
     else:
