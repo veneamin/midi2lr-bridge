@@ -819,6 +819,8 @@ def main(argv: list[str]) -> int:
     ap.add_argument("config", nargs="?", help="TOML map (see bcr2000.toml)")
     ap.add_argument("--list-midi", action="store_true", help="list MIDI ports and exit")
     ap.add_argument("--debug", action="store_true")
+    ap.add_argument("--raw", action="store_true",
+                    help="print every WinMM callback (winmm backend only)")
     ap.add_argument("--check", action="store_true",
                     help="probe the configured apps (files, port, auth) and exit")
     ap.add_argument("--map", action="store_true",
@@ -863,6 +865,12 @@ def main(argv: list[str]) -> int:
     else:
         midi = open_midi(midi_cfg.get("input", ""), midi_cfg.get("output", ""),
                          midi_cfg.get("input_index"))
+    if args.raw:
+        if hasattr(midi, "raw_sink"):
+            midi.raw_sink = lambda m, p1, p2: print(f"   raw callback msg=0x{m:X} p1={p1} p2={p2}",
+                                                    flush=True)
+        else:
+            print("--raw is only implemented for the winmm backend")
     bridge = Bridge(cfg, midi, build_targets(cfg), args.debug)
     if args.map:
         import mapui

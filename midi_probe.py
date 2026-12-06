@@ -28,7 +28,15 @@ def main() -> int:
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     from bridge import open_midi, NullMidi  # noqa: F401
 
-    midi = open_midi(args.input, args.input)
+    name = args.input
+    if not name:
+        try:
+            from winmm_midi import list_inputs
+            ports = list_inputs()
+            name = ports[0] if ports else ""
+        except Exception:
+            name = ""
+    midi = open_midi(name, name)
     print(f"opened: {getattr(midi, 'port_name', '?')}  (backend {type(midi).__name__})")
     print("touch the controller now: knobs, buttons, fader. Ctrl+C stops early.\n")
     if args.raw:
