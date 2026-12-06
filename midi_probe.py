@@ -1,0 +1,53 @@
+#!/usr/bin/env python3
+"""Say out loud what the controller sends: every message, live, on the console.
+
+Use it when the mapping page stays empty. It also reports the device open itself, so silence
+means "the device is not sending", not "the bridge is broken".
+
+    .\\.venv\\Scripts\\python.exe midi_probe.py            # first port, 60 s
+    .\\.venv\\Scripts\\python.exe midi_probe.py --seconds 300 --input "MINI"
+"""
+from __future__ import annotations
+
+import argparse
+import os
+import sys
+import time
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--input", default="", help="substring of the device name (default: first)")
+    ap.add_argument("--seconds", type=float, default=60)
+    args = ap.parse_args()
+
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from bridge import open_midi, NullMidi  # noqa: F401
+
+    midi = open_midi(args.input, args.input)
+    print(f"opened: {getattr(midi, 'port_name', '?')}  (backend {type(midi).__name__})")
+    print("touch the controller now: knobs, buttons, fader. Ctrl+C stops early.\n")
+    start = time.time()
+    n = 0
+    try:
+        while time.time() - start < args.seconds:
+            msg = midi.poll()
+            if msg is None:
+                time.sleep(0.002)
+                continue
+            n += 1
+            print(f"{time.time() - start:7.2f}s  {msg}", flush=True)
+    except KeyboardInterrupt:
+        print("\ninterrupted")
+    finally:
+        midi.close()
+    if n == 0:
+        print("\nnothing arrived in %.0f s. The device is silent: check the mode "
+              "(MC vs Standard) and that nothing else holds the port." % args.seconds)
+    else:
+        print(f"\n{n} messages.")
+    return 0 if n else 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

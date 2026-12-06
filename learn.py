@@ -62,6 +62,7 @@ def main() -> int:
             counts[key] += 1
             if counts[key] == 1:
                 log.write(f"{time.time() - start:7.2f}s  {label}\n")
+                print(f"{time.time() - start:7.2f}s  {label}", flush=True)
     except KeyboardInterrupt:
         pass
     finally:
@@ -70,6 +71,8 @@ def main() -> int:
         for i, label in enumerate(first_order, 1):
             log.write(f"{i:2d}. {label}\n")
         log.close()
+    if not first_order:
+        print("\nnothing arrived: the device is silent (mode? another program holding the port?)")
     print(f"\n{len(first_order)} distinct controls; see {args.out}")
     for i, label in enumerate(first_order, 1):
         print(f"{i:2d}. {label}")
