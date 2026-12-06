@@ -265,6 +265,19 @@ class MidiBackend:
                 pass
 
 
+def open_midi(input_name: str = "", output_name: str = "", log=print):
+    """mido/python-rtmidi when it is there, else the built-in winmm backend on Windows."""
+    try:
+        import mido  # noqa: F401
+    except ImportError:
+        if os.name != "nt":
+            raise SystemExit("mido is not installed.  pip install mido python-rtmidi")
+        log("mido/python-rtmidi not installed: using the built-in winmm backend")
+        from winmm_midi import WinMMBackend
+        return WinMMBackend(input_name, output_name)
+    return MidiBackend(input_name, output_name)
+
+
 # ----------------------------------------------------------------------------- mapping
 
 
@@ -743,8 +756,13 @@ def main(argv: list[str]) -> int:
         try:
             import mido
         except ImportError:
-            print("mido is not installed:  pip install mido python-rtmidi")
-            return 2
+            if os.name != "nt":
+                print("mido is not installed:  pip install mido python-rtmidi")
+                return 2
+            from winmm_midi import list_inputs, list_outputs
+            print("inputs :", list_inputs())
+            print("outputs:", list_outputs())
+            return 0
         try:
             print("inputs :", mido.get_input_names())
             print("outputs:", mido.get_output_names())
@@ -759,7 +777,7 @@ def main(argv: list[str]) -> int:
     if args.check:
         return check(cfg, build_targets(cfg))
     midi_cfg = cfg.get("midi", {})
-    midi = MidiBackend(midi_cfg.get("input", ""), midi_cfg.get("output", ""))
+    midi = open_midi(midi_cfg.get("input", ""), midi_cfg.get("output", ""))
     Bridge(cfg, midi, build_targets(cfg), args.debug).run()
     return 0
 

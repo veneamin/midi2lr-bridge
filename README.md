@@ -10,10 +10,14 @@ MIDI-контроллер (Behringer BCR2000 и любой другой) → п�
 
 ```powershell
 py -m venv .venv
-.venv\Scripts\pip install mido python-rtmidi
+.venv\Scripts\pip install mido python-rtmidi    # необязательно, см. ниже
 .\check.cmd                 # что видит мост: файлы настроек, порт, авторизация
 .\run.cmd                   # запустить мост (дальше — крутилки на BCR2000)
 ```
+
+`python-rtmidi` не обязателен: под Python 3.14 у него нет колеса, а сборка требует MSVC. Если пакет
+не ставится, мост сам переключается на встроенный бэкенд `winmm_midi.py` — чистый `ctypes` поверх
+`winmm.dll`, ставить и компилировать нечего. `run.cmd --list-midi` покажет порты в обоих случаях.
 
 `run.cmd bcr2000.toml --debug` печатает каждое MIDI-сообщение — так ищутся реальные номера CC
 и нот у пресета контроллера.
