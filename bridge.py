@@ -265,6 +265,35 @@ class MidiBackend:
                 pass
 
 
+class NullMidi:
+    """A MIDI port that only exists in memory: used by tests and `--fake-midi`."""
+
+    port_name = "null"
+
+    def __init__(self):
+        import queue as _q
+        self.q = _q.Queue()
+        self.sent: list[tuple] = []
+
+    def push(self, msg: dict) -> None:
+        self.q.put(msg)
+
+    def poll(self):
+        try:
+            return self.q.get_nowait()
+        except Exception:
+            return None
+
+    def send_cc(self, channel, control, value):
+        self.sent.append(("cc", channel, control, value))
+
+    def send_note(self, channel, note, value):
+        self.sent.append(("note", channel, note, value))
+
+    def close(self):
+        pass
+
+
 def open_midi(input_name: str = "", output_name: str = "", log=print):
     """mido/python-rtmidi when it is there, else the built-in winmm backend on Windows."""
     try:
@@ -360,6 +389,7 @@ class Bridge:
         self.app_leds: dict[int, int] = {}
         self._read_errors = 0
         self.stop_event = threading.Event()
+        self.on_message = None      # mapui hooks here to see every incoming message
 
     # -- logging ------------------------------------------------------------
     def log(self, *a):
@@ -625,6 +655,8 @@ class Bridge:
                 msg = self.midi.poll()
                 while msg is not None:
                     self.dbg("midi:", msg)
+                    if self.on_message is not None:
+                        self.on_message(msg)
                     self.handle(msg)
                     msg = self.midi.poll()
                 now = time.monotonic()
@@ -750,6 +782,11 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--debug", action="store_true")
     ap.add_argument("--check", action="store_true",
                     help="probe the configured apps (files, port, auth) and exit")
+    ap.add_argument("--map", action="store_true",
+                    help="serve the mapping page on 127.0.0.1:8899 while running")
+    ap.add_argument("--port", type=int, default=8899, help="mapping page port (with --map)")
+    ap.add_argument("--fake-midi", action="store_true", help="no hardware: MIDI comes from the page")
+    ap.add_argument("--no-browser", action="store_true", help="do not open the mapping page")
     args = ap.parse_args(argv)
 
     if args.list_midi:
@@ -777,8 +814,24 @@ def main(argv: list[str]) -> int:
     if args.check:
         return check(cfg, build_targets(cfg))
     midi_cfg = cfg.get("midi", {})
-    midi = open_midi(midi_cfg.get("input", ""), midi_cfg.get("output", ""))
-    Bridge(cfg, midi, build_targets(cfg), args.debug).run()
+    if args.fake_midi:
+        midi = NullMidi()
+        print("fake MIDI: messages come from POST /api/simulate")
+    else:
+        midi = open_midi(midi_cfg.get("input", ""), midi_cfg.get("output", ""))
+    bridge = Bridge(cfg, midi, build_targets(cfg), args.debug)
+    if args.map:
+        import mapui
+        httpd = mapui.serve(bridge, args.config, args.port, args.fake_midi)
+        url = f"http://127.0.0.1:{args.port}/"
+        print(f"mapping page: {url}")
+        if not args.no_browser:
+            try:
+                import webbrowser
+                webbrowser.open(url)
+            except Exception:
+                pass
+    bridge.run()
     return 0
 
 
