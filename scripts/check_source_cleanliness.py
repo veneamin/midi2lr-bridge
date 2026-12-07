@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Проверяет исходники на случайно вставленные служебные строки инструментов."""
 from __future__ import annotations
 
@@ -88,7 +87,7 @@ def main() -> int:
         # В staged-режиме проверяем именно индекс Git, а не рабочую копию файла.
         if args.staged:
             read = subprocess.run(
-                ["git", "show", f":{path.as_posix()}"], capture_output=True
+                ["git", "show", f":{path.as_posix()}"], capture_output=True, check=False
             )
             if read.returncode != 0:
                 continue
