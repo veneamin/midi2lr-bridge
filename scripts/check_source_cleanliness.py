@@ -27,7 +27,7 @@ EXCLUDED_PARTS = {
 ARTIFACT_PATTERNS = [
     (
         "служебная строка RDC executed on device",
-        re.compile(r"\[?executed\s+on\s+device\s*:", re.IGNORECASE),
+        re.compile(r"\[?executed\s+on\s+device\s*:\s*[A-Za-z0-9_.-]+", re.IGNORECASE),
     ),
     (
         "служебная строка о загруженном Gizmo-файле",
