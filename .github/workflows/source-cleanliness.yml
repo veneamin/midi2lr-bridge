@@ -1,0 +1,25 @@
+name: Проверка чистоты исходников
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  source-cleanliness:
+    name: Поиск служебных строк в исходниках
+    runs-on: ubuntu-latest
+    steps:
+      - name: Получить исходный код
+        uses: actions/checkout@v4
+
+      - name: Установить Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: Проверить исходники
+        run: python scripts/check_source_cleanliness.py
