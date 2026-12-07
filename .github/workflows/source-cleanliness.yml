@@ -1,6 +1,7 @@
+---
 name: Проверка чистоты исходников
 
-on:
+'on':
   push:
   pull_request:
   workflow_dispatch:
